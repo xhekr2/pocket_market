@@ -1,0 +1,2062 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "모바일앱개발 API 연습 서버",
+    "description": "\n기능경기대회에 나오는 API 유형을 직접 호출해 보는 연습용 서버입니다.\n\n- **테스트 계정**: `test@example.com` / `Test1234!` (채팅 자동응답: `seller@example.com` / `Seller123!`, `friend@example.com` / `Friend123!`)\n- **에뮬레이터 주소**: `http://10.0.2.2:8000` · http 이므로 AndroidManifest 에 `android:usesCleartextTraffic=\"true\"` 와 INTERNET 권한 필요\n- **인증**: `Authorization: Bearer {accessToken}` (대안: `?userId=1`)\n- **오류 응답**: 항상 `{\"message\": \"...\", \"code\": \"...\", \"field\": \"...\"}` → message 를 토스트로 표시\n- **상태코드**: 200 성공 · 201 생성 · 400 입력 오류 · 401 인증 · 403 권한 · 404 없음 · 409 중복 · 413 너무 큼\n",
+    "version": "1.0"
+  },
+  "paths": {
+    "/auth/signup": {
+      "post": {
+        "tags": [
+          "1. 인증"
+        ],
+        "summary": "회원가입",
+        "description": "서버도 유효성 검사를 한다. 실패하면 400 과 field(문제 항목), 이미 있는 이메일이면 409.\n\n- 이메일: `@`, `.` 포함, `@` 바로 앞에 `.` 불가\n- 비밀번호: 8자 이상, 대문자·소문자·숫자·특수문자 각 1자 이상\n- 이름: 한글 또는 영문만\n- 휴대폰: 010-0000-0000 (하이픈 없어도 됨)",
+        "operationId": "signup_auth_signup_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignupBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/login": {
+      "post": {
+        "tags": [
+          "1. 인증"
+        ],
+        "summary": "로그인 (accessToken 발급)",
+        "description": "응답의 accessToken 을 저장해 두고, 이후 요청 헤더에 `Authorization: Bearer {accessToken}` 으로 보낸다.\n토큰은 JWT 이므로 jwt.io 에 붙여넣으면 내용(sub=사용자 id, exp=만료시각)을 볼 수 있다.",
+        "operationId": "login_auth_login_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/users/me": {
+      "get": {
+        "tags": [
+          "1. 인증"
+        ],
+        "summary": "내 정보 🔒",
+        "operationId": "me_users_me_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Bearer 가 어려울 때 쓰는 대안(대회에서 허용). 예: 1",
+              "title": "Userid"
+            },
+            "description": "Bearer 가 어려울 때 쓰는 대안(대회에서 허용). 예: 1"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/meta": {
+      "get": {
+        "tags": [
+          "2. 상품 조회"
+        ],
+        "summary": "필터·정렬 목록",
+        "description": "필터 칩과 정렬 드롭다운에 쓸 값 목록.",
+        "operationId": "meta_meta_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/products": {
+      "get": {
+        "tags": [
+          "2. 상품 조회"
+        ],
+        "summary": "상품 목록 (검색·필터·정렬·페이지)",
+        "description": "무한 스크롤: 응답의 `hasNext` 가 true 인 동안 page 를 1씩 올려 다시 호출한다.",
+        "operationId": "products_products_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "상품명·설명에 포함된 단어",
+              "examples": [
+                "이어폰"
+              ],
+              "default": "",
+              "title": "Search"
+            },
+            "description": "상품명·설명에 포함된 단어"
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "쉼표로 여러 개",
+              "examples": [
+                "도서,게임"
+              ],
+              "default": "",
+              "title": "Category"
+            },
+            "description": "쉼표로 여러 개"
+          },
+          {
+            "name": "condition",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "쉼표로 여러 개 (S,A,B,C)",
+              "examples": [
+                "S,A"
+              ],
+              "default": "",
+              "title": "Condition"
+            },
+            "description": "쉼표로 여러 개 (S,A,B,C)"
+          },
+          {
+            "name": "tradeType",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "DIRECT / DELIVERY / BOTH",
+              "default": "",
+              "title": "Tradetype"
+            },
+            "description": "DIRECT / DELIVERY / BOTH"
+          },
+          {
+            "name": "minPrice",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Minprice"
+            }
+          },
+          {
+            "name": "maxPrice",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 1000000000,
+              "title": "Maxprice"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "latest / popular / price_asc / price_desc",
+              "default": "latest",
+              "title": "Sort"
+            },
+            "description": "latest / popular / price_asc / price_desc"
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 50,
+              "minimum": 1,
+              "default": 12,
+              "title": "Size"
+            }
+          },
+          {
+            "name": "userId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Bearer 가 어려울 때 쓰는 대안(대회에서 허용). 예: 1",
+              "title": "Userid"
+            },
+            "description": "Bearer 가 어려울 때 쓰는 대안(대회에서 허용). 예: 1"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "3. 등록·수정·삭제"
+        ],
+        "summary": "상품 등록 🔒",
+        "description": "description 만 선택이고 나머지는 필수. 가격은 1,000원 이상.",
+        "operationId": "create_product_products_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Bearer 가 어려울 때 쓰는 대안(대회에서 허용). 예: 1",
+              "title": "Userid"
+            },
+            "description": "Bearer 가 어려울 때 쓰는 대안(대회에서 허용). 예: 1"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProductBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/products/me": {
+      "get": {
+        "tags": [
+          "3. 등록·수정·삭제"
+        ],
+        "summary": "내가 등록한 상품 🔒",
+        "operationId": "my_products_products_me_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Bearer 가 어려울 때 쓰는 대안(대회에서 허용). 예: 1",
+              "title": "Userid"
+            },
+            "description": "Bearer 가 어려울 때 쓰는 대안(대회에서 허용). 예: 1"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/products/barcode/{code}": {
+      "get": {
+        "tags": [
+          "2. 상품 조회"
+        ],
+        "summary": "바코드로 상품 찾기",
+        "description": "13자리 숫자만 받는다. EAN-8 등 짧은 바코드는 앱에서 앞에 0을 채워 보낸다.\n예: 1번 상품 `8800000000015`, 13번 상품(EAN-8 `96385074`) `0000096385074`",
+        "operationId": "by_barcode_products_barcode__code__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Code"
+            }
+          },
+          {
+            "name": "userId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Bearer 가 어려울 때 쓰는 대안(대회에서 허용). 예: 1",
+              "title": "Userid"
+            },
+            "description": "Bearer 가 어려울 때 쓰는 대안(대회에서 허용). 예: 1"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/products/{id}": {
+      "get": {
+        "tags": [
+          "2. 상품 조회"
+        ],
+        "summary": "상품 상세",
+        "description": "로그인 상태면 isFavorite 이 내 관심 여부로 채워진다.",
+        "operationId": "product_detail_products__id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Id"
+            }
+          },
+          {
+            "name": "userId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Bearer 가 어려울 때 쓰는 대안(대회에서 허용). 예: 1",
+              "title": "Userid"
+            },
+            "description": "Bearer 가 어려울 때 쓰는 대안(대회에서 허용). 예: 1"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "3. 등록·수정·삭제"
+        ],
+        "summary": "내 상품 수정 🔒",
+        "description": "바꿀 필드만 보내면 된다. 예: `{\"price\": 39000}`",
+        "operationId": "update_product_products__id__put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Id"
+            }
+          },
+          {
+            "name": "userId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Bearer 가 어려울 때 쓰는 대안(대회에서 허용). 예: 1",
+              "title": "Userid"
+            },
+            "description": "Bearer 가 어려울 때 쓰는 대안(대회에서 허용). 예: 1"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProductBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "3. 등록·수정·삭제"
+        ],
+        "summary": "내 상품 삭제 🔒",
+        "operationId": "delete_product_products__id__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Id"
+            }
+          },
+          {
+            "name": "userId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Bearer 가 어려울 때 쓰는 대안(대회에서 허용). 예: 1",
+              "title": "Userid"
+            },
+            "description": "Bearer 가 어려울 때 쓰는 대안(대회에서 허용). 예: 1"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/upload/image": {
+      "post": {
+        "tags": [
+          "3. 등록·수정·삭제"
+        ],
+        "summary": "이미지 업로드 (multipart) 🔒",
+        "description": "`Content-Type: multipart/form-data`, 파일 필드 이름은 **image**. 응답의 imageUrl 을 상품 등록에 사용한다.",
+        "operationId": "upload_upload_image_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Bearer 가 어려울 때 쓰는 대안(대회에서 허용). 예: 1",
+              "title": "Userid"
+            },
+            "description": "Bearer 가 어려울 때 쓰는 대안(대회에서 허용). 예: 1"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_upload_image_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/favorites": {
+      "get": {
+        "tags": [
+          "4. 관심상품"
+        ],
+        "summary": "관심상품 목록 🔒",
+        "description": "최근에 등록한 순서.",
+        "operationId": "favorites_favorites_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Bearer 가 어려울 때 쓰는 대안(대회에서 허용). 예: 1",
+              "title": "Userid"
+            },
+            "description": "Bearer 가 어려울 때 쓰는 대안(대회에서 허용). 예: 1"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/favorites/{id}": {
+      "post": {
+        "tags": [
+          "4. 관심상품"
+        ],
+        "summary": "관심상품 등록 🔒",
+        "description": "이미 등록돼 있어도 200 (여러 번 눌러도 결과가 같음).",
+        "operationId": "add_favorite_favorites__id__post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Id"
+            }
+          },
+          {
+            "name": "userId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Bearer 가 어려울 때 쓰는 대안(대회에서 허용). 예: 1",
+              "title": "Userid"
+            },
+            "description": "Bearer 가 어려울 때 쓰는 대안(대회에서 허용). 예: 1"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "4. 관심상품"
+        ],
+        "summary": "관심상품 해제 🔒",
+        "operationId": "remove_favorite_favorites__id__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Id"
+            }
+          },
+          {
+            "name": "userId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Bearer 가 어려울 때 쓰는 대안(대회에서 허용). 예: 1",
+              "title": "Userid"
+            },
+            "description": "Bearer 가 어려울 때 쓰는 대안(대회에서 허용). 예: 1"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/notifications": {
+      "get": {
+        "tags": [
+          "5. 알림"
+        ],
+        "summary": "알림 목록 + 안 읽은 개수 🔒",
+        "description": "최신순. 30초마다 다시 호출(폴링)해서 unreadCount 뱃지를 갱신해 본다.",
+        "operationId": "notifications_notifications_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Bearer 가 어려울 때 쓰는 대안(대회에서 허용). 예: 1",
+              "title": "Userid"
+            },
+            "description": "Bearer 가 어려울 때 쓰는 대안(대회에서 허용). 예: 1"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "5. 알림"
+        ],
+        "summary": "알림 전체 삭제 🔒",
+        "operationId": "delete_notifications_notifications_delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Bearer 가 어려울 때 쓰는 대안(대회에서 허용). 예: 1",
+              "title": "Userid"
+            },
+            "description": "Bearer 가 어려울 때 쓰는 대안(대회에서 허용). 예: 1"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/notifications/read": {
+      "put": {
+        "tags": [
+          "5. 알림"
+        ],
+        "summary": "읽음 처리 🔒",
+        "description": "특정 알림: `{\"ids\": [1, 2]}` · 모두 읽음: `{\"all\": true}`",
+        "operationId": "read_notifications_notifications_read_put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Bearer 가 어려울 때 쓰는 대안(대회에서 허용). 예: 1",
+              "title": "Userid"
+            },
+            "description": "Bearer 가 어려울 때 쓰는 대안(대회에서 허용). 예: 1"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReadBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/notifications/{id}": {
+      "delete": {
+        "tags": [
+          "5. 알림"
+        ],
+        "summary": "알림 1개 삭제 🔒",
+        "operationId": "delete_notification_notifications__id__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Id"
+            }
+          },
+          {
+            "name": "userId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Bearer 가 어려울 때 쓰는 대안(대회에서 허용). 예: 1",
+              "title": "Userid"
+            },
+            "description": "Bearer 가 어려울 때 쓰는 대안(대회에서 허용). 예: 1"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/chat/rooms": {
+      "get": {
+        "tags": [
+          "6. 채팅"
+        ],
+        "summary": "내 채팅방 목록 🔒",
+        "description": "상대방, 마지막 메시지, 안 읽은 메시지 수 포함. 최근 대화순.",
+        "operationId": "rooms_chat_rooms_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Bearer 가 어려울 때 쓰는 대안(대회에서 허용). 예: 1",
+              "title": "Userid"
+            },
+            "description": "Bearer 가 어려울 때 쓰는 대안(대회에서 허용). 예: 1"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "6. 채팅"
+        ],
+        "summary": "채팅방 열기 🔒",
+        "description": "이미 방이 있으면 기존 방(200), 없으면 새로 만든다(201).",
+        "operationId": "open_room_chat_rooms_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Bearer 가 어려울 때 쓰는 대안(대회에서 허용). 예: 1",
+              "title": "Userid"
+            },
+            "description": "Bearer 가 어려울 때 쓰는 대안(대회에서 허용). 예: 1"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoomBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/chat/rooms/{id}/messages": {
+      "get": {
+        "tags": [
+          "6. 채팅"
+        ],
+        "summary": "대화 내용 (폴링) 🔒",
+        "description": "오래된 → 최신 순. 호출하면 읽음 처리된다.\n\n- **새 메시지 폴링**: 마지막으로 받은 메시지 id 를 `after` 에 넣고 2~3초마다 호출\n- **이전 대화 더 보기**: 가장 오래된 메시지 id 를 `before` 에 넣어 호출",
+        "operationId": "room_messages_chat_rooms__id__messages_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Id"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "이 id 보다 새 메시지만 (폴링용)",
+              "default": 0,
+              "title": "After"
+            },
+            "description": "이 id 보다 새 메시지만 (폴링용)"
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "이 id 보다 오래된 메시지만 (위로 스크롤)",
+              "title": "Before"
+            },
+            "description": "이 id 보다 오래된 메시지만 (위로 스크롤)"
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 30,
+              "title": "Size"
+            }
+          },
+          {
+            "name": "userId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Bearer 가 어려울 때 쓰는 대안(대회에서 허용). 예: 1",
+              "title": "Userid"
+            },
+            "description": "Bearer 가 어려울 때 쓰는 대안(대회에서 허용). 예: 1"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "6. 채팅"
+        ],
+        "summary": "메시지 보내기 🔒",
+        "description": "상대가 seller/friend 계정이면 1.5초 뒤 자동응답이 온다 → 폴링으로 받아 보기.",
+        "operationId": "send_message_chat_rooms__id__messages_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Id"
+            }
+          },
+          {
+            "name": "userId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Bearer 가 어려울 때 쓰는 대안(대회에서 허용). 예: 1",
+              "title": "Userid"
+            },
+            "description": "Bearer 가 어려울 때 쓰는 대안(대회에서 허용). 예: 1"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MessageBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/practice/delay": {
+      "get": {
+        "tags": [
+          "7. 연습"
+        ],
+        "summary": "늦게 응답하기",
+        "description": "로딩 표시·타임아웃 처리 연습용.",
+        "operationId": "delay_practice_delay_get",
+        "parameters": [
+          {
+            "name": "ms",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 10000,
+              "minimum": 0,
+              "description": "지연 시간(ms), 최대 10000",
+              "default": 2000,
+              "title": "Ms"
+            },
+            "description": "지연 시간(ms), 최대 10000"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/practice/status/{code}": {
+      "get": {
+        "tags": [
+          "7. 연습"
+        ],
+        "summary": "원하는 상태코드 받기",
+        "description": "예: `/practice/status/500` → 500 오류. 401·404·500 등 오류 처리(토스트) 연습용.",
+        "operationId": "status_practice_practice_status__code__get",
+        "parameters": [
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Code"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/practice/notifications": {
+      "post": {
+        "tags": [
+          "7. 연습"
+        ],
+        "summary": "알림 바로 만들기 🔒",
+        "description": "30초 기다리지 않고 내 관심상품(없으면 아무 상품) 가격 변동 알림을 1개 만든다.",
+        "operationId": "trigger_notification_practice_notifications_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Bearer 가 어려울 때 쓰는 대안(대회에서 허용). 예: 1",
+              "title": "Userid"
+            },
+            "description": "Bearer 가 어려울 때 쓰는 대안(대회에서 허용). 예: 1"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/reset": {
+      "post": {
+        "tags": [
+          "7. 연습"
+        ],
+        "summary": "데이터 초기화",
+        "description": "모든 데이터를 처음 상태로 되돌린다. 기존 토큰은 그대로 쓸 수 있다.",
+        "operationId": "admin_reset_admin_reset_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Body_upload_upload_image_post": {
+        "properties": {
+          "image": {
+            "anyOf": [
+              {
+                "type": "string",
+                "contentMediaType": "application/octet-stream"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image",
+            "description": "PNG/JPG/WEBP/GIF, 5MB 이하"
+          }
+        },
+        "type": "object",
+        "title": "Body_upload_upload_image_post"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "LoginBody": {
+        "properties": {
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email",
+            "examples": [
+              "test@example.com"
+            ]
+          },
+          "password": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Password",
+            "examples": [
+              "Test1234!"
+            ]
+          }
+        },
+        "type": "object",
+        "title": "LoginBody"
+      },
+      "MessageBody": {
+        "properties": {
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text",
+            "examples": [
+              "안녕하세요"
+            ]
+          }
+        },
+        "type": "object",
+        "title": "MessageBody"
+      },
+      "ProductBody": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name",
+            "examples": [
+              "테스트 상품"
+            ]
+          },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category",
+            "examples": [
+              "도서"
+            ]
+          },
+          "condition": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Condition",
+            "examples": [
+              "A"
+            ]
+          },
+          "price": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price",
+            "examples": [
+              45000
+            ]
+          },
+          "tradeType": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tradetype",
+            "examples": [
+              "BOTH"
+            ]
+          },
+          "imageUrl": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Imageurl",
+            "description": "POST /upload/image 응답의 imageUrl",
+            "examples": [
+              "http://localhost:8000/images/upload-1.png"
+            ]
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description",
+            "examples": [
+              "테스트용 상품입니다."
+            ]
+          }
+        },
+        "type": "object",
+        "title": "ProductBody"
+      },
+      "ReadBody": {
+        "properties": {
+          "ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ids",
+            "description": "읽음 처리할 알림 id 들",
+            "examples": [
+              [
+                1,
+                2
+              ]
+            ]
+          },
+          "all": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "All",
+            "description": "true 면 모두 읽음",
+            "examples": [
+              true
+            ]
+          }
+        },
+        "type": "object",
+        "title": "ReadBody"
+      },
+      "RoomBody": {
+        "properties": {
+          "userId": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Userid",
+            "description": "대화할 상대 사용자 id",
+            "examples": [
+              2
+            ]
+          }
+        },
+        "type": "object",
+        "title": "RoomBody"
+      },
+      "SignupBody": {
+        "properties": {
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email",
+            "examples": [
+              "new@example.com"
+            ]
+          },
+          "password": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Password",
+            "examples": [
+              "Abcd1234!"
+            ]
+          },
+          "passwordConfirm": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Passwordconfirm",
+            "description": "선택. 보내면 password 와 비교",
+            "examples": [
+              "Abcd1234!"
+            ]
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name",
+            "examples": [
+              "홍길동"
+            ]
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone",
+            "examples": [
+              "010-1111-2222"
+            ]
+          }
+        },
+        "type": "object",
+        "title": "SignupBody"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      }
+    },
+    "securitySchemes": {
+      "HTTPBearer": {
+        "type": "http",
+        "description": "POST /auth/login 응답의 accessToken",
+        "scheme": "bearer"
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "1. 인증",
+      "description": "회원가입·로그인(JWT)·내 정보. 🔒 표시 API 는 오른쪽 위 **Authorize** 에 accessToken 을 넣고 호출"
+    },
+    {
+      "name": "2. 상품 조회",
+      "description": "검색·필터(여러 개 선택)·정렬·페이지(무한 스크롤)·상세·바코드"
+    },
+    {
+      "name": "3. 등록·수정·삭제",
+      "description": "multipart 이미지 업로드 → 상품 등록 → 내 상품 관리"
+    },
+    {
+      "name": "4. 관심상품",
+      "description": "하트 등록/해제를 서버에 저장"
+    },
+    {
+      "name": "5. 알림",
+      "description": "관심상품 가격이 30초마다 바뀌며 알림 생성 → 주기적으로 조회(폴링)"
+    },
+    {
+      "name": "6. 채팅",
+      "description": "REST 로 주고받고, 새 메시지는 폴링으로 확인. seller/friend 계정은 1.5초 뒤 자동응답"
+    },
+    {
+      "name": "7. 연습",
+      "description": "지연 응답, 원하는 오류 코드, 알림 바로 만들기, 데이터 초기화"
+    }
+  ]
+}

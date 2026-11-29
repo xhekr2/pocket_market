@@ -1,0 +1,1025 @@
+{
+  "info": {
+    "name": "Pocket Market API (연습 서버)",
+    "description": "포켓마켓 연습 서버 전체 API. 1) '로그인' 요청을 먼저 보내면 token 변수가 자동 저장됩니다. 2) 🔒 요청은 Bearer {{token}} 으로 인증합니다. 3) PC에서 직접 테스트할 때는 baseUrl 을 http://127.0.0.1:8000 으로 바꾸세요.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://10.0.2.2:8000",
+      "type": "string"
+    },
+    {
+      "key": "token",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "1. 인증",
+      "item": [
+        {
+          "name": "회원가입  [POST /auth/signup]",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/signup",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "signup"
+              ]
+            },
+            "description": "서버도 유효성 검사를 한다. 실패하면 400 과 field(문제 항목), 이미 있는 이메일이면 409.\n\n- 이메일: `@`, `.` 포함, `@` 바로 앞에 `.` 불가\n- 비밀번호: 8자 이상, 대문자·소문자·숫자·특수문자 각 1자 이상\n- 이름: 한글 또는 영문만\n- 휴대폰: 010-0000-0000 (하이픈 없어도 됨)",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"new@example.com\",\n  \"password\": \"Abcd1234!\",\n  \"passwordConfirm\": \"Abcd1234!\",\n  \"name\": \"홍길동\",\n  \"phone\": \"010-1111-2222\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "로그인 (accessToken 발급)  [POST /auth/login]",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "description": "응답의 accessToken 을 저장해 두고, 이후 요청 헤더에 `Authorization: Bearer {accessToken}` 으로 보낸다.\n토큰은 JWT 이므로 jwt.io 에 붙여넣으면 내용(sub=사용자 id, exp=만료시각)을 볼 수 있다.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"test@example.com\",\n  \"password\": \"Test1234!\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('로그인 성공 (200)', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "if (body.accessToken) { pm.collectionVariables.set('token', body.accessToken); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "내 정보 🔒  [GET /users/me]",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/users/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users",
+                "me"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. 상품 조회",
+      "item": [
+        {
+          "name": "필터·정렬 목록  [GET /meta]",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/meta",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "meta"
+              ]
+            },
+            "description": "필터 칩과 정렬 드롭다운에 쓸 값 목록.",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "상품 목록 (검색·필터·정렬·페이지)  [GET /products]",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/products?sort=latest&page=1&size=12",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "products"
+              ],
+              "query": [
+                {
+                  "key": "search",
+                  "value": "이어폰",
+                  "description": "상품명·설명에 포함된 단어",
+                  "disabled": true
+                },
+                {
+                  "key": "category",
+                  "value": "도서,게임",
+                  "description": "쉼표로 여러 개",
+                  "disabled": true
+                },
+                {
+                  "key": "condition",
+                  "value": "S,A",
+                  "description": "쉼표로 여러 개 (S,A,B,C)",
+                  "disabled": true
+                },
+                {
+                  "key": "tradeType",
+                  "value": "",
+                  "description": "DIRECT / DELIVERY / BOTH",
+                  "disabled": true
+                },
+                {
+                  "key": "minPrice",
+                  "value": "0",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "maxPrice",
+                  "value": "1000000000",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "sort",
+                  "value": "latest",
+                  "description": "latest / popular / price_asc / price_desc",
+                  "disabled": false
+                },
+                {
+                  "key": "page",
+                  "value": "1",
+                  "description": "",
+                  "disabled": false
+                },
+                {
+                  "key": "size",
+                  "value": "12",
+                  "description": "",
+                  "disabled": false
+                }
+              ]
+            },
+            "description": "무한 스크롤: 응답의 `hasNext` 가 true 인 동안 page 를 1씩 올려 다시 호출한다.",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "바코드로 상품 찾기  [GET /products/barcode/{code}]",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/products/barcode/:code",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "products",
+                "barcode",
+                ":code"
+              ],
+              "variable": [
+                {
+                  "key": "code",
+                  "value": "8800000000015",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "13자리 숫자만 받는다. EAN-8 등 짧은 바코드는 앱에서 앞에 0을 채워 보낸다.\n예: 1번 상품 `8800000000015`, 13번 상품(EAN-8 `96385074`) `0000096385074`",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "상품 상세  [GET /products/{id}]",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/products/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "products",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "1",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "로그인 상태면 isFavorite 이 내 관심 여부로 채워진다.",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. 등록·수정·삭제",
+      "item": [
+        {
+          "name": "상품 등록 🔒  [POST /products]",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/products",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "products"
+              ]
+            },
+            "description": "description 만 선택이고 나머지는 필수. 가격은 1,000원 이상.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"테스트 상품\",\n  \"category\": \"도서\",\n  \"condition\": \"A\",\n  \"price\": 45000,\n  \"tradeType\": \"BOTH\",\n  \"imageUrl\": \"http://10.0.2.2:8000/images/upload-1.png\",\n  \"description\": \"테스트용 상품입니다.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "내가 등록한 상품 🔒  [GET /products/me]",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/products/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "products",
+                "me"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "내 상품 수정 🔒  [PUT /products/{id}]",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/products/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "products",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "1",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "바꿀 필드만 보내면 된다. 예: `{\"price\": 39000}`",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"price\": 40000,\n  \"description\": \"가격을 내렸어요.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "내 상품 삭제 🔒  [DELETE /products/{id}]",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/products/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "products",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "1",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "이미지 업로드 (multipart) 🔒  [POST /upload/image]",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/upload/image",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "upload",
+                "image"
+              ]
+            },
+            "description": "`Content-Type: multipart/form-data`, 파일 필드 이름은 **image**. 응답의 imageUrl 을 상품 등록에 사용한다.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "image",
+                  "type": "file",
+                  "src": [],
+                  "description": "PNG/JPG 파일 선택"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. 관심상품",
+      "item": [
+        {
+          "name": "관심상품 목록 🔒  [GET /favorites]",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/favorites",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "favorites"
+              ]
+            },
+            "description": "최근에 등록한 순서.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "관심상품 등록 🔒  [POST /favorites/{id}]",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/favorites/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "favorites",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "1",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "이미 등록돼 있어도 200 (여러 번 눌러도 결과가 같음).",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "관심상품 해제 🔒  [DELETE /favorites/{id}]",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/favorites/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "favorites",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "1",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. 알림",
+      "item": [
+        {
+          "name": "알림 목록 + 안 읽은 개수 🔒  [GET /notifications]",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/notifications",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "notifications"
+              ]
+            },
+            "description": "최신순. 30초마다 다시 호출(폴링)해서 unreadCount 뱃지를 갱신해 본다.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "알림 전체 삭제 🔒  [DELETE /notifications]",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/notifications",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "notifications"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "읽음 처리 🔒  [PUT /notifications/read]",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/notifications/read",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "notifications",
+                "read"
+              ]
+            },
+            "description": "특정 알림: `{\"ids\": [1, 2]}` · 모두 읽음: `{\"all\": true}`",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"all\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "알림 1개 삭제 🔒  [DELETE /notifications/{id}]",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/notifications/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "notifications",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "1",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "6. 채팅",
+      "item": [
+        {
+          "name": "내 채팅방 목록 🔒  [GET /chat/rooms]",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/chat/rooms",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "chat",
+                "rooms"
+              ]
+            },
+            "description": "상대방, 마지막 메시지, 안 읽은 메시지 수 포함. 최근 대화순.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "채팅방 열기 🔒  [POST /chat/rooms]",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/chat/rooms",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "chat",
+                "rooms"
+              ]
+            },
+            "description": "이미 방이 있으면 기존 방(200), 없으면 새로 만든다(201).",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": 2\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "대화 내용 (폴링) 🔒  [GET /chat/rooms/{id}/messages]",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/chat/rooms/:id/messages?size=30",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "chat",
+                "rooms",
+                ":id",
+                "messages"
+              ],
+              "query": [
+                {
+                  "key": "after",
+                  "value": "0",
+                  "description": "이 id 보다 새 메시지만 (폴링용)",
+                  "disabled": true
+                },
+                {
+                  "key": "before",
+                  "value": "",
+                  "description": "이 id 보다 오래된 메시지만 (위로 스크롤)",
+                  "disabled": true
+                },
+                {
+                  "key": "size",
+                  "value": "30",
+                  "description": "",
+                  "disabled": false
+                }
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "1",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "오래된 → 최신 순. 호출하면 읽음 처리된다.\n\n- **새 메시지 폴링**: 마지막으로 받은 메시지 id 를 `after` 에 넣고 2~3초마다 호출\n- **이전 대화 더 보기**: 가장 오래된 메시지 id 를 `before` 에 넣어 호출",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "메시지 보내기 🔒  [POST /chat/rooms/{id}/messages]",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/chat/rooms/:id/messages",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "chat",
+                "rooms",
+                ":id",
+                "messages"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "1",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "상대가 seller/friend 계정이면 1.5초 뒤 자동응답이 온다 → 폴링으로 받아 보기.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"text\": \"안녕하세요, 상품 아직 있나요?\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "7. 연습",
+      "item": [
+        {
+          "name": "늦게 응답하기  [GET /practice/delay]",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/practice/delay?ms=2000",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "practice",
+                "delay"
+              ],
+              "query": [
+                {
+                  "key": "ms",
+                  "value": "2000",
+                  "description": "지연 시간(ms), 최대 10000",
+                  "disabled": false
+                }
+              ]
+            },
+            "description": "로딩 표시·타임아웃 처리 연습용.",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "원하는 상태코드 받기  [GET /practice/status/{code}]",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/practice/status/:code",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "practice",
+                "status",
+                ":code"
+              ],
+              "variable": [
+                {
+                  "key": "code",
+                  "value": "500",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "예: `/practice/status/500` → 500 오류. 401·404·500 등 오류 처리(토스트) 연습용.",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "알림 바로 만들기 🔒  [POST /practice/notifications]",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/practice/notifications",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "practice",
+                "notifications"
+              ]
+            },
+            "description": "30초 기다리지 않고 내 관심상품(없으면 아무 상품) 가격 변동 알림을 1개 만든다.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "데이터 초기화  [POST /admin/reset]",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/admin/reset",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "reset"
+              ]
+            },
+            "description": "모든 데이터를 처음 상태로 되돌린다. 기존 토큰은 그대로 쓸 수 있다.",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
