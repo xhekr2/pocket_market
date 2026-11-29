@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:pocket_market_module_a_refactor/common.dart';
 import 'package:pocket_market_module_a_refactor/controllers/app_state_provider.dart';
+import 'package:pocket_market_module_a_refactor/screens/detail_screen.dart';
 import 'package:pocket_market_module_a_refactor/store.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -138,7 +139,19 @@ class _HomeScreenState extends State<HomeScreen> {
                   itemBuilder: (context, index) {
                     final model = ctrl.products[index];
                     return GestureDetector(
-                      onTap: () {},
+                      onTap: () async {
+                        final detailModel = await ctrl.getDetailById(model.id);
+                        if (detailModel == null) {
+                          showToast('일치하는 상품을 찾을 수 없습니다');
+                          return;
+                        }
+                        push(
+                          DetailScreen(
+                            modelId: model.id,
+                            detailModel: detailModel,
+                          ),
+                        );
+                      },
                       child: Column(
                         crossAxisAlignment: .start,
                         children: [

@@ -27,11 +27,15 @@ class _MainScreenState extends State<MainScreen> {
         selectedItemColor: primary,
         unselectedItemColor: Colors.grey.shade700,
         currentIndex: page,
-        onTap: (value) => setState(
-          () => value == 0 || value == 1
-              ? page = value
-              : showToast('${value == 2 ? '알림' : '마이'}탭은 준비중입니다'),
-        ),
+        onTap: (value) {
+          if (value == 0 || value == 1) {
+            setState(() {
+              page = value;
+            });
+          } else {
+            showToast('${value == 2 ? '알림' : '마이'}탭은 준비중입니다');
+          }
+        },
         items: [
           BottomNavigationBarItem(
             icon: icon(
