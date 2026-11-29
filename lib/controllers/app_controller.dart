@@ -12,16 +12,70 @@ class AppController extends ChangeNotifier {
   final ProductRepository productRepository;
   final SharedPreferences preferences;
 
+  bool isLoading = false;
+  bool validTkn = false;
+  List<ProductModel> products = [];
+  Timer? _timer;
+  int unreadCount = 0;
+  int page = 0;
+  int size = 12;
+  String categories = '';
+  String sort = 'latest';
+  String search = '';
+
   new({
     required this.authRepository,
     required this.productRepository,
     required this.preferences,
   });
 
-  bool isLoading = false;
-  bool validTkn = false;
-  List<ProductModel> products = [];
-  Timer? _timer;
+  Future<void> getNotification() async {
+    notifyListeners();
+  }
+
+  Future<void> setCategory(String categories) async {
+    this.categories = categories;
+    await getProduct();
+  }
+
+  Future<void> setQuery(String query) async {
+    search = query;
+    await getProduct();
+  }
+
+  Future<void> setSort(String sort) async {
+    this.sort = sort;
+    await getProduct();
+  }
+
+  Future<void> getProduct() async {
+    page = 1;
+    products = await productRepository.getProduct(
+      page: page,
+      category: categories,
+      size: size,
+      sort: sort,
+      search: search,
+    );
+    notifyListeners();
+  }
+
+  Future<void> getProductMore() async {
+    isLoading = true;
+    notifyListeners();
+    page++;
+    products.addAll(
+      await productRepository.getProduct(
+        page: page,
+        category: categories,
+        size: size,
+        sort: sort,
+        search: search,
+      ),
+    );
+    isLoading = false;
+    notifyListeners();
+  }
 
   Future<void> init() async {
     tkn = preferences.getString(tknKey);
@@ -34,8 +88,6 @@ class AppController extends ChangeNotifier {
     polling();
   }
 
-  Future<void> signup(Map body) async => await authRepository.signup(body);
-
   void polling() {
     if (_timer != null) return;
     _timer = Timer.periodic(
@@ -44,5 +96,21 @@ class AppController extends ChangeNotifier {
     );
   }
 
-  Future<void> getNotification() async {}
+  Future<void> refresh() async {
+    page = 1;
+    size = 12;
+    categories = '';
+    sort = 'latest';
+    search = '';
+    products = await productRepository.getProduct();
+    notifyListeners();
+  }
+  Future<void> toggleFav(ProductModel model) async {
+    print('ctrl - toggle func');
+    final data = await productRepository.toggleFav(model);
+    model.copyWith(isFavorite: data);
+    notifyListeners();
+  }
+
+  Future<void> signup(Map body) async => await authRepository.signup(body);
 }

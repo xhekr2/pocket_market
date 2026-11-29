@@ -14,7 +14,8 @@ class AuthRepository {
         return;
       }
       showToast(body['message']);
-      await pref.setString(tknKey, body['accessToken']);
+      tkn = body['accessToken'];
+      await pref.setString(tknKey, tkn!);
       rePush(MainScreen());
     } catch (e) {
       print(e);

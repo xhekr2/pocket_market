@@ -2,13 +2,14 @@ import 'dart:convert';
 
 import 'package:flutter/services.dart';
 import 'package:http/http.dart';
+import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 const tknKey = 'tkn_key';
 
 const primary = Color(0xFFFF6B35);
 const bgColor = Color(0xFFFEFEFE);
-const onPrimary = Color(0xFFFF6B35);
+const onPrimary = Color(0xFFFFF1EA);
 const secondary = Color(0xFFF7F7F8);
 const onSecondary = Color(0xFF9CA3AF);
 const title = Color(0xFF374151);
@@ -21,6 +22,8 @@ final mc = MethodChannel('channel');
 final naviKey = GlobalKey<NavigatorState>();
 
 String? tkn;
+
+String format(int n) => NumberFormat('#,###').format(n);
 
 get header => {
   "Content-Type": "application/json",
