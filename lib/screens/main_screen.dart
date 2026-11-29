@@ -17,10 +17,7 @@ class _MainScreenState extends State<MainScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: IndexedStack(
-        index: page,
-        children: [HomeScreen(), FavoriteScreen()],
-      ),
+      body: [HomeScreen(), FavoriteScreen()][page],
       bottomNavigationBar: BottomNavigationBar(
         backgroundColor: bgColor,
         type: .fixed,

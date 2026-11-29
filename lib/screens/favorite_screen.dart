@@ -119,7 +119,7 @@ class _FavoriteScreenState extends State<FavoriteScreen> {
                           ),
                           const Spacer(),
                           GestureDetector(
-                            onTap: () {},
+                            onTap: () async => await ctrl.removeFav(model),
                             child: icon(
                               'ic_heart${model.isFavorite ? '_filled' : ''}',
                             ),

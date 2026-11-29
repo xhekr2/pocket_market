@@ -46,6 +46,20 @@ class _HomeScreenState extends State<HomeScreen> {
               const Text('Pocket Market', style: TextStyle(fontWeight: .bold)),
             ],
           ),
+          actionsPadding: const .only(right: 12),
+          actions: [
+            GestureDetector(
+              onTap: () => showDialog(
+                context: context,
+                builder: (context) => StatefulBuilder(
+                  builder: (context, update) => AlertDialog(),
+                ),
+              ),
+              child: icon('ic_barcode'),
+            ),
+            SizedBox(width: 8),
+            icon('ic_bell'),
+          ],
         ),
         body: Padding(
           padding: const .symmetric(horizontal: 16),
@@ -281,7 +295,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> getProduct() async {
     final ctrl = AppStateProvider.of(context);
-    await ctrl.getProductMore();
+    await ctrl.getProduct();
   }
 
   Future<void> getProductMore() async {
@@ -294,7 +308,8 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     scroll.addListener(() async {
-      if (scroll.offset >= scroll.position.maxScrollExtent) {
+      if (scroll.offset >= scroll.position.maxScrollExtent &&
+          scroll.position.maxScrollExtent > 0) {
         await getProductMore();
       }
     });

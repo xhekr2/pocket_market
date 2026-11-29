@@ -126,4 +126,15 @@ class AppController extends ChangeNotifier {
     products[index] = model.copyWith(isFavorite: data);
     notifyListeners();
   }
+
+  Future<void> removeFav(ProductModel model) async {
+    final data = await productRepository.toggleFav(model);
+    if (data) return;
+    favorites.removeWhere((element) => element.id == model.id);
+    final index = products.indexWhere((e) => e.id == model.id);
+    if (index != -1) {
+      products[index] = products[index].copyWith(isFavorite: false);
+    }
+    notifyListeners();
+  }
 }
